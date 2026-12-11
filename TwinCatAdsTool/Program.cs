@@ -106,6 +106,10 @@ namespace TwinCatAdsTool
 					var mainWindow = kernel.Get<MainWindow>();
 					mainWindow.DataContext = mainWindowViewModel;
 
+					// From the first frame on screen the application has started: whatever fails
+					// after that is a crash of a running program, not a failed startup.
+					mainWindow.ContentRendered += (_, __) => started = true;
+
 					Log(string.Join("", Enumerable.Repeat("#", 80)));
 
 					application.Run(mainWindow);
@@ -115,7 +119,7 @@ namespace TwinCatAdsTool
 				}
 				catch (Exception e)
 				{
-					ReportStartupFailure(e, "startup failed");
+					ReportStartupFailure(e, StartupFailed);
 					throw;
 				}
 			}
@@ -153,6 +157,26 @@ namespace TwinCatAdsTool
 		/// </summary>
 		private static void ReportStartupFailure(Exception exception, string headline)
 		{
+			// One exception passes through up to three handlers on its way out - the dispatcher, the
+			// catch around the message loop, the app domain - and each used to report it again: three
+			// message boxes and three entries for a single fault. The first is the most precise, so
+			// it is the one kept.
+			if (exception != null && ReferenceEquals(exception, lastReported))
+			{
+				return;
+			}
+
+			lastReported = exception;
+
+			// The catch around the message loop sees every exception that leaves it, also those
+			// thrown long after the window opened; only before that is it a startup failure.
+			if (started && headline == StartupFailed)
+			{
+				headline = "crashed";
+			}
+
+			var title = started ? "TwinCatAdsTool stopped unexpectedly" : "TwinCatAdsTool could not start";
+
 			var text = $"TwinCatAdsTool {Constants.Version} - {headline}{Environment.NewLine}" +
 			           $"{DateTime.Now:yyyy-MM-dd HH:mm:ss}{Environment.NewLine}" +
 			           $"{RuntimeInformation.OSDescription} / {RuntimeInformation.FrameworkDescription}{Environment.NewLine}{Environment.NewLine}" +
@@ -160,8 +184,15 @@ namespace TwinCatAdsTool
 
 			TryLog(text);
 			TryWriteReport(text);
-			TryShowReport(text);
+			TryShowReport(text, title);
 		}
+
+		private const string StartupFailed = "startup failed";
+
+		/// <summary>Set once the main window has drawn its first frame.</summary>
+		private static volatile bool started;
+
+		private static Exception lastReported;
 
 		private static void TryLog(string text)
 		{
@@ -189,11 +220,11 @@ namespace TwinCatAdsTool
 			}
 		}
 
-		private static void TryShowReport(string text)
+		private static void TryShowReport(string text, string title)
 		{
 			try
 			{
-				MessageBox.Show(text, "TwinCatAdsTool could not start", MessageBoxButton.OK, MessageBoxImage.Error);
+				MessageBox.Show(text, title, MessageBoxButton.OK, MessageBoxImage.Error);
 			}
 			catch (Exception)
 			{

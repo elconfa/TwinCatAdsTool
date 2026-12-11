@@ -117,7 +117,9 @@ startup left no trace at all: the window simply never appeared. The `catch` made
 the logger, which is one of the things that can fail, losing the original exception.
 
 Startup failures are now written to `startup-error.txt` and shown in a message box, with the OS and
-runtime version alongside. Each step that can fail on its own no longer takes the application down
+runtime version alongside. A crash after the window has opened goes to the same file, headed
+`crashed` instead of `startup failed`, and is reported once rather than by every handler it passes
+through. Each step that can fail on its own no longer takes the application down
 with it. See the [README](../README.md) for the logging defects fixed at the same time.
 
 ## CI

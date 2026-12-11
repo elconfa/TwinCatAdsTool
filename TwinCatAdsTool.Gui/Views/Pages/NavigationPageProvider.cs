@@ -16,6 +16,8 @@ namespace TwinCatAdsTool.Gui.Views.Pages
     {
         private readonly TabsViewModel tabs;
 
+        private ExplorePage explorePage;
+
         public NavigationPageProvider(TabsViewModel tabs)
         {
             this.tabs = tabs ?? throw new ArgumentNullException(nameof(tabs));
@@ -40,7 +42,12 @@ namespace TwinCatAdsTool.Gui.Views.Pages
 
             if (pageType == typeof(ExplorePage))
             {
-                return WithDataContext(new ExplorePage(), tabs.ExploreViewModel);
+                // Built once and handed back on every visit. The page holds the scope, and the scope's
+                // plot model belongs to one plot view for as long as that view lives: a second page
+                // would bring a second plot view onto the same model, and oxyplot throws when it
+                // binds. The old view is not released on leaving the page, nor when the scope has
+                // been moved into a window of its own, so reusing the page is what keeps it one.
+                return explorePage ??= (ExplorePage)WithDataContext(new ExplorePage(), tabs.ExploreViewModel);
             }
 
             // The help holds no state and talks to no plc, so it is the one page with no view model.
